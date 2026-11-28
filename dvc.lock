@@ -1,0 +1,145 @@
+schema: '2.0'
+stages:
+  ingest:
+    cmd: python -m churn.data.ingest
+    deps:
+    - path: src/churn/data/ingest.py
+      hash: md5
+      md5: 5bc47c790a14859a6d21778405bd243e
+      size: 1600
+      isexec: true
+    params:
+      params.yaml:
+        data.hf_dataset: aai510-group1/telco-customer-churn
+        data.seed: 42
+        data.test_size: 0.2
+        data.val_size: 0.2
+    outs:
+    - path: data/raw
+      hash: md5
+      md5: fec697b000cbb83204b6d0b054ba915b.dir
+      size: 712544
+      nfiles: 3
+  validate:
+    cmd: python -m churn.data.validate
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: fec697b000cbb83204b6d0b054ba915b.dir
+      size: 712544
+      nfiles: 3
+    - path: src/churn/data/validate.py
+      hash: md5
+      md5: 04402d1bac70b5f2e9222b43cc6a48ba
+      size: 2973
+      isexec: true
+    outs:
+    - path: reports/validation.json
+      hash: md5
+      md5: 9ee0adf2782a43bd45cefa83e40fa3c5
+      size: 248
+  train:
+    cmd: python -m churn.models.train
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: fec697b000cbb83204b6d0b054ba915b.dir
+      size: 712544
+      nfiles: 3
+    - path: reports/validation.json
+      hash: md5
+      md5: 9ee0adf2782a43bd45cefa83e40fa3c5
+      size: 248
+    - path: src/churn/features
+      hash: md5
+      md5: 5ce4d6768a09151a045a79bc2baef021.dir
+      size: 6411
+      nfiles: 4
+    - path: src/churn/models/metrics.py
+      hash: md5
+      md5: 6aa345a572711efafd2a572f10fe5398
+      size: 1058
+      isexec: true
+    - path: src/churn/models/train.py
+      hash: md5
+      md5: e468fb7e0108edea4bd8083f2fa6e49c
+      size: 4822
+      isexec: true
+    params:
+      params.yaml:
+        features:
+          drop:
+          - customer_id
+          - churn_category
+          - churn_reason
+          - customer_status
+          - churn_score
+          - satisfaction_score
+          - cltv
+          - lat_long
+          - latitude
+          - longitude
+          - country
+          - state
+          - city
+          - zip_code
+          - population
+          - quarter
+        model:
+          seed: 42
+          tune: false
+          n_trials: 30
+          params:
+            n_estimators: 400
+            max_depth: 4
+            learning_rate: 0.05
+            subsample: 0.9
+            colsample_bytree: 0.8
+            min_child_weight: 3
+    outs:
+    - path: models
+      hash: md5
+      md5: 38fab20b6eac1ae696b1ca1923abacb5.dir
+      size: 613170
+      nfiles: 2
+    - path: reports/train_metrics.json
+      hash: md5
+      md5: e76fe4cac1c13de8a0e6d37fec61c66f
+      size: 196
+    - path: reports/train_run.json
+      hash: md5
+      md5: 051ced059ae3bf19b42c97c086afe192
+      size: 109
+  evaluate:
+    cmd: python -m churn.models.evaluate
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: fec697b000cbb83204b6d0b054ba915b.dir
+      size: 712544
+      nfiles: 3
+    - path: models
+      hash: md5
+      md5: 38fab20b6eac1ae696b1ca1923abacb5.dir
+      size: 613170
+      nfiles: 2
+    - path: reports/train_run.json
+      hash: md5
+      md5: 051ced059ae3bf19b42c97c086afe192
+      size: 109
+    - path: src/churn/models/evaluate.py
+      hash: md5
+      md5: 9a62af01281e2f45da15bf2fae5e2b07
+      size: 2559
+      isexec: true
+    params:
+      params.yaml:
+        evaluate:
+          metric: pr_auc
+          min_metric: 0.55
+          min_improvement: 0.005
+    outs:
+    - path: reports/eval.json
+      hash: md5
+      md5: 2913e418c5f3d0f465473668bef569ed
+      size: 399

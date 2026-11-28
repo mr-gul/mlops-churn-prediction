@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# DVC-managed outputs (dvc also writes its own .gitignore entries)
+/data
+/models
+
+# MLflow local store
+mlflow.db
+mlruns/
+mlartifacts/
+
+# generated reports (metrics json files ARE committed - tracked by dvc with cache: false)
+reports/*.html
+reports/drift.json
+
+.env
+venv/

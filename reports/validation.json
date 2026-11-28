@@ -1,0 +1,18 @@
+{
+  "splits": {
+    "train": {
+      "rows": 4225,
+      "passed": true
+    },
+    "validation": {
+      "rows": 1409,
+      "passed": true
+    },
+    "test": {
+      "rows": 1409,
+      "passed": true
+    }
+  },
+  "overlap": [],
+  "passed": true
+}

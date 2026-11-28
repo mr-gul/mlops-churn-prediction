@@ -1,0 +1,53 @@
+stages:
+  ingest:
+    cmd: python -m churn.data.ingest
+    deps:
+      - src/churn/data/ingest.py
+    params:
+      - data.hf_dataset
+      - data.seed
+      - data.test_size
+      - data.val_size
+    outs:
+      - data/raw
+
+  validate:
+    cmd: python -m churn.data.validate
+    deps:
+      - data/raw
+      - src/churn/data/validate.py
+    metrics:
+      - reports/validation.json:
+          cache: false
+
+  train:
+    cmd: python -m churn.models.train
+    deps:
+      - data/raw
+      - reports/validation.json
+      - src/churn/features
+      - src/churn/models/train.py
+      - src/churn/models/metrics.py
+    params:
+      - features
+      - model
+    outs:
+      - models
+      - reports/train_run.json:
+          cache: false
+    metrics:
+      - reports/train_metrics.json:
+          cache: false
+
+  evaluate:
+    cmd: python -m churn.models.evaluate
+    deps:
+      - models
+      - data/raw
+      - reports/train_run.json
+      - src/churn/models/evaluate.py
+    params:
+      - evaluate
+    metrics:
+      - reports/eval.json:
+          cache: false
