@@ -1,7 +1,7 @@
 """Replay test customers against the API, optionally with synthetic drift.
 
-  python scripts/simulate_traffic.py --url http://localhost:8000 --n 1000
-  python scripts/simulate_traffic.py --drift   # more month-to-month, pricier, newer customers
+python scripts/simulate_traffic.py --url http://localhost:8000 --n 1000
+python scripts/simulate_traffic.py --drift   # more month-to-month, pricier, newer customers
 """
 
 from __future__ import annotations

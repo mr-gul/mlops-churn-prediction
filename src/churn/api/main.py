@@ -94,9 +94,7 @@ state: dict[str, Any] = {}
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     state["bundle"] = load_bundle()
-    state["store"] = PredictionStore(
-        os.getenv("PREDICTION_DB", "data/predictions/predictions.db")
-    )
+    state["store"] = PredictionStore(os.getenv("PREDICTION_DB", "data/predictions/predictions.db"))
     log.info("Loaded model version %s", state["bundle"].version)
     yield
     state.clear()
@@ -140,7 +138,10 @@ def _predict(customers: list[Customer]) -> list[Prediction]:
 @app.get("/health")
 def health() -> dict[str, str]:
     bundle = state.get("bundle")
-    return {"status": "ok" if bundle else "loading", "model_version": bundle.version if bundle else ""}
+    return {
+        "status": "ok" if bundle else "loading",
+        "model_version": bundle.version if bundle else "",
+    }
 
 
 @app.post("/predict", response_model=Prediction)

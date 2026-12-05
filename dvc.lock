@@ -17,16 +17,16 @@ stages:
     outs:
     - path: data/raw
       hash: md5
-      md5: fec697b000cbb83204b6d0b054ba915b.dir
-      size: 712544
+      md5: 28827bce19a8e087c05ce44fac82cf74.dir
+      size: 712976
       nfiles: 3
   validate:
     cmd: python -m churn.data.validate
     deps:
     - path: data/raw
       hash: md5
-      md5: fec697b000cbb83204b6d0b054ba915b.dir
-      size: 712544
+      md5: 28827bce19a8e087c05ce44fac82cf74.dir
+      size: 712976
       nfiles: 3
     - path: src/churn/data/validate.py
       hash: md5
@@ -43,8 +43,8 @@ stages:
     deps:
     - path: data/raw
       hash: md5
-      md5: fec697b000cbb83204b6d0b054ba915b.dir
-      size: 712544
+      md5: 28827bce19a8e087c05ce44fac82cf74.dir
+      size: 712976
       nfiles: 3
     - path: reports/validation.json
       hash: md5
@@ -99,7 +99,7 @@ stages:
     outs:
     - path: models
       hash: md5
-      md5: 38fab20b6eac1ae696b1ca1923abacb5.dir
+      md5: 2257abbd4ce4fab3447a49dba1f984b9.dir
       size: 613170
       nfiles: 2
     - path: reports/train_metrics.json
@@ -108,24 +108,24 @@ stages:
       size: 196
     - path: reports/train_run.json
       hash: md5
-      md5: 051ced059ae3bf19b42c97c086afe192
+      md5: 316ddc4c3b36a14f844f960570ad3f55
       size: 109
   evaluate:
     cmd: python -m churn.models.evaluate
     deps:
     - path: data/raw
       hash: md5
-      md5: fec697b000cbb83204b6d0b054ba915b.dir
-      size: 712544
+      md5: 28827bce19a8e087c05ce44fac82cf74.dir
+      size: 712976
       nfiles: 3
     - path: models
       hash: md5
-      md5: 38fab20b6eac1ae696b1ca1923abacb5.dir
+      md5: 2257abbd4ce4fab3447a49dba1f984b9.dir
       size: 613170
       nfiles: 2
     - path: reports/train_run.json
       hash: md5
-      md5: 051ced059ae3bf19b42c97c086afe192
+      md5: 316ddc4c3b36a14f844f960570ad3f55
       size: 109
     - path: src/churn/models/evaluate.py
       hash: md5
@@ -141,5 +141,5 @@ stages:
     outs:
     - path: reports/eval.json
       hash: md5
-      md5: 2913e418c5f3d0f465473668bef569ed
-      size: 399
+      md5: 5ae2de94ed5dc811ff20cbf3351e3745
+      size: 604

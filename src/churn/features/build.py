@@ -42,9 +42,7 @@ def build_pipeline(
     cat_cols = X.select_dtypes(include=["object", "string", "category"]).columns.tolist()
     num_cols = [c for c in X.columns if c not in cat_cols]
 
-    numeric = Pipeline(
-        [("impute", SimpleImputer(strategy="median")), ("scale", StandardScaler())]
-    )
+    numeric = Pipeline([("impute", SimpleImputer(strategy="median")), ("scale", StandardScaler())])
     categorical = Pipeline(
         [
             ("impute", SimpleImputer(strategy="constant", fill_value="missing")),

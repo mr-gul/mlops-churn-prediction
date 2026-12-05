@@ -1,7 +1,7 @@
 {
-  "model_version": "1",
-  "promoted": true,
-  "alias": "champion",
+  "model_version": "4",
+  "promoted": false,
+  "alias": "challenger",
   "gate_metric": "pr_auc",
   "test_metrics": {
     "roc_auc": 0.9165517063215272,
@@ -11,6 +11,13 @@
     "recall": 0.8074866310160428,
     "accuracy": 0.843860894251242
   },
-  "previous_champion_version": null,
-  "previous_champion_metrics": null
+  "previous_champion_version": 1,
+  "previous_champion_metrics": {
+    "roc_auc": 0.9165517063215272,
+    "pr_auc": 0.8097448599734236,
+    "f1": 0.7330097087378641,
+    "precision": 0.6711111111111111,
+    "recall": 0.8074866310160428,
+    "accuracy": 0.843860894251242
+  }
 }
