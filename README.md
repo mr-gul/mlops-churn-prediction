@@ -1,77 +1,125 @@
-# Intent Classification API
+# Telco Customer Churn — End-to-End MLOps
 
-FastAPI service that classifies support messages into 9 intents (TF-IDF + Logistic Regression), deployed on AWS behind an Application Load Balancer with auto scaling.
+Predict customer churn on the [`aai510-group1/telco-customer-churn`](https://huggingface.co/datasets/aai510-group1/telco-customer-churn) dataset, with a production-style lifecycle: versioned data & pipeline, experiment tracking, a model registry with a promotion gate, a containerised API, CI/CD, and drift-triggered retraining.
 
-## Architecture
-
-<p align="center">
-  <img src="docs/architecture-diagram.png" alt="Architecture diagram: Client to ALB to target group to Auto Scaling Group of EC2 instances running Nginx, Uvicorn and FastAPI" width="100%">
-</p>
-
-## API
-
-| Method | Path       | Purpose                                  |
-|--------|------------|------------------------------------------|
-| GET    | `/health`  | Health check used by the target group    |
-| POST   | `/predict` | Returns `intent` and `confidence`        |
-
-```bash
-curl -X POST "http://<alb-dns-name>/predict" \
-  -H "Content-Type: application/json" \
-  -d '{"text": "I forgot my password"}'
+```mermaid
+flowchart LR
+  HF[(HF Hub)] --> I[ingest] --> V[validate<br/>Pandera] --> T[train<br/>XGBoost + Optuna] --> E[evaluate<br/>promotion gate]
+  T -- log/register --> MLF[(MLflow<br/>tracking + registry)]
+  E -- "@champion" --> MLF
+  T --> M[models/]
+  M --> D[Docker image] --> API[FastAPI /predict]
+  API --> DB[(prediction log)] --> DR[Evidently drift] -- drift --> PF[Prefect flow] --> T
+  API --> P[Prometheus] --> G[Grafana]
+  subgraph DVC pipeline
+    I
+    V
+    T
+    E
+  end
 ```
 
-## Deployment
+| Concern | Tool |
+|---|---|
+| Env / packaging | uv, `pyproject.toml` |
+| Pipeline & data versioning | DVC (`dvc.yaml`, `params.yaml`) |
+| Data validation | Pandera |
+| Model | scikit-learn `Pipeline` + XGBoost, Optuna (optional) |
+| Tracking & registry | MLflow (aliases `@champion` / `@challenger`) |
+| Serving | FastAPI + Pydantic, Docker (multi-stage, non-root) |
+| CI/CD | GitHub Actions → GHCR |
+| Monitoring | Evidently (data drift), Prometheus + Grafana (service) |
+| Orchestration | Prefect (drift → retrain → gate) |
 
-1. **Launch Template:** Ubuntu AMI, `t3.small`, security group, and `userdata.sh` as user data (installs the app and Nginx, starts the `intent-classifier` service).
-2. **Target Group:** instance type, HTTP on port 80, health check path `/health`.
-3. **Application Load Balancer:** internet-facing, two public subnets, HTTP:80 forwarded to the target group.
-4. **Auto Scaling Group:** launch template and target group attached; min 1, desired 1, max 3.
-5. **Scaling policy:** target tracking on ALB requests per target, target value 100.
-6. **Security groups:** the instance security group must allow HTTP from the ALB security group.
+## Project layout
 
-## Updating the application
-
-1. Create a new Launch Template version.
-2. Point the ASG at that version.
-3. Start an instance refresh and monitor instance health.
-
-Do not run load tests during an instance refresh.
-
-## Load testing
-
-```bash
-sudo apt-get update && sudo apt-get install -y apache2-utils
-echo '{"text": "I forgot my password"}' > predict.json
-export ALB="http://<your-alb-dns-name>"
-
-# Five minutes, 500 concurrent requests
-ab -n 9999999 -c 500 -t 300 -p predict.json -T application/json "$ALB/predict"
+```
+├── params.yaml                 # all knobs: features to drop, model params, gate, monitoring
+├── dvc.yaml                    # ingest → validate → train → evaluate
+├── src/churn/
+│   ├── data/ingest.py          # HF Hub → data/raw/{train,validation,test}.parquet
+│   ├── data/validate.py        # Pandera schema + cross-split leakage check
+│   ├── features/build.py       # leakage drop + ColumnTransformer + XGBClassifier
+│   ├── models/train.py         # train, threshold tuning, MLflow log + register
+│   ├── models/evaluate.py      # test-set gate → @champion or @challenger
+│   ├── api/                    # FastAPI app + Pydantic schemas
+│   └── monitoring/drift.py     # Evidently drift report on logged requests
+├── flows/retrain_flow.py       # Prefect: drift → retrain → gate
+├── scripts/simulate_traffic.py # replay test data (optionally drifted) against the API
+├── tests/                      # unit tests (synthetic data, no network)
+├── monitoring/                 # Prometheus + Grafana provisioning
+├── Dockerfile, docker-compose.yml
+└── .github/workflows/          # ci.yml (lint/test/build), cd.yml (train/gate/push)
 ```
 
-Start with lower concurrency if the load generator or AWS resources become overloaded. While testing, watch ASG activity, CloudWatch metrics, target group health, and EC2 CPU. A successful scale-out adds healthy instances that receive traffic.
-
-## Troubleshooting
-
-| Issue                    | Action                                                       |
-|--------------------------|--------------------------------------------------------------|
-| HTTP 503                 | Check target health, app status, and health-check settings   |
-| Connection refused       | Verify Nginx, the app service, and security groups           |
-| No scale-out             | Check CloudWatch metrics, scaling policy, and ASG activity   |
-| New instances unhealthy  | Inspect user data logs and target health reason codes        |
-| High request failures    | Reduce concurrency; inspect app and instance resources       |
+## Quickstart
 
 ```bash
-sudo systemctl status intent-classifier
-sudo systemctl status nginx
-sudo journalctl -u intent-classifier -n 100 --no-pager
-sudo tail -n 100 /var/log/cloud-init-output.log
-curl -i http://127.0.0.1:8000/health
+# 0. prerequisites: Python 3.11, uv, Docker
+make setup            # uv sync + git init + dvc init
+git add . && git commit -m "init"
+
+# 1. run the pipeline
+make pipeline         # dvc repro
+uv run dvc metrics show
+make mlflow           # http://localhost:5000 → compare runs, see registry aliases
+
+# 2. experiment: edit params.yaml (e.g. model.tune: true), then
+make pipeline && uv run dvc metrics diff
+
+# 3. serve
+make serve            # http://localhost:8000/docs
+# or the full stack:
+make up               # API :8000 | MLflow :5000 | Prometheus :9090 | Grafana :3000 (admin/admin)
+
+# 4. monitor
+make simulate         # normal traffic
+make simulate-drift   # shifted traffic
+make drift            # reports/drift_report.html + reports/drift.json
+make retrain          # Prefect one-off run (drift → retrain → gate)
 ```
 
-## Limitations
+Example request:
 
-- Maximum capacity is three instances.
-- Scale-out takes time: instance launch, app start-up, and health checks.
-- Apache Benchmark may become the bottleneck before the service does.
-- EC2, ALB, and related AWS resources incur charges.
+```bash
+curl -X POST localhost:8000/predict -H "Content-Type: application/json" \
+  -d @<(python -c "import json; from churn.api.schemas import EXAMPLE; print(json.dumps(EXAMPLE))")
+```
+
+## Key design decisions
+
+**Target leakage.** These columns are dropped in `params.yaml → features.drop`: `churn_category`, `churn_reason`, `customer_status` (they describe the outcome), `churn_score` (IBM's own model output), and `satisfaction_score` / `cltv` (likely post-hoc). Try re-adding `satisfaction_score` and watch PR-AUC jump — that's leakage, not skill.
+
+**One artifact for train & serve.** Preprocessing lives inside the sklearn `Pipeline`, so the API can't drift from training-time transformations.
+
+**Imbalance & threshold.** `scale_pos_weight = neg/pos`; the decision threshold is tuned for F1 on the validation set and stored as an MLflow model-version tag and in `models/meta.json`.
+
+**Promotion gate.** `evaluate.py` promotes the new version to `@champion` only if its test PR-AUC ≥ `min_metric` **and** beats the current champion by `min_improvement`; otherwise it becomes `@challenger`. CD only builds/pushes an image when the gate passes.
+
+**Two serving modes.** `MODEL_SOURCE=local` (default; model baked into the image — easy to deploy anywhere) or `MODEL_SOURCE=mlflow` (loads `models:/telco-churn@champion` at startup — swap models without rebuilding).
+
+## CI/CD
+
+- **`ci.yml`** (PRs + main): ruff, pytest, Docker build smoke test.
+- **`cd.yml`** (main): `dvc repro` → reads the gate result → if promoted, builds and pushes `ghcr.io/<owner>/<repo>:{sha,latest}`.
+  - By default CI uses a throwaway sqlite MLflow store, so the "beat the champion" comparison only means something once you point the `MLFLOW_TRACKING_URI` secret at a persistent server (e.g. DagsHub's free hosted MLflow).
+  - For a shared DVC cache, add a remote: `dvc remote add -d storage s3://…` (or DagsHub / GDrive) and `dvc push`.
+
+## Deployment options
+
+1. **Hugging Face Spaces (Docker SDK)** — push this repo with the built `models/`; Spaces runs the Dockerfile (port 8000 → set `app_port: 8000` in the Space README header).
+2. **Render / Fly.io / Cloud Run** — point at the GHCR image.
+3. **Kubernetes (stretch)** — `kind create cluster`, then a Deployment + Service + HPA for the image; later package as a Helm chart.
+
+## Grafana
+
+Datasource is auto-provisioned. Useful panels:
+- Request rate: `sum(rate(http_requests_total{handler="/predict/batch"}[1m]))`
+- p95 latency: `histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le))`
+- Positive-prediction rate: `rate(churn_predictions_total{label="1"}[5m]) / rate(churn_predictions_total[5m])`
+
+## Notes
+
+- Evidently's API changed significantly in 0.7; `monitoring/drift.py` targets ≥0.7.
+- If you change `features.drop`, update `api/schemas.py` to match the remaining columns.
+- On Linux, the `./data/predictions` bind mount must be writable by UID 1000 (`mkdir -p data/predictions && sudo chown 1000 data/predictions`).
