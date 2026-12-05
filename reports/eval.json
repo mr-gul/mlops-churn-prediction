@@ -1,5 +1,5 @@
 {
-  "model_version": "4",
+  "model_version": "2",
   "promoted": false,
   "alias": "challenger",
   "gate_metric": "pr_auc",
