@@ -31,6 +31,11 @@ from churn.api.schemas import BatchRequest, Customer, Prediction
 log = logging.getLogger("churn.api")
 
 PREDICTIONS = Counter("churn_predictions_total", "Predictions served", ["label"])
+for _label in ("0", "1"):
+    PREDICTIONS.labels(
+        label=_label
+    )  # create both series at 0 so rate()/increase() work from the start
+
 PROBABILITY = Histogram(
     "churn_probability", "Predicted churn probability", buckets=[i / 10 for i in range(11)]
 )
