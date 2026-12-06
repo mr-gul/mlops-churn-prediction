@@ -83,7 +83,7 @@ Example request:
 
 ```bash
 curl -X POST localhost:8000/predict -H "Content-Type: application/json" \
-  -d @<(python -c "import json; from churn.api.schemas import EXAMPLE; print(json.dumps(EXAMPLE))")
+  -d "$(uv run python -c 'import json; from churn.api.schemas import EXAMPLE; print(json.dumps(EXAMPLE))')"
 ```
 
 ## Key design decisions
