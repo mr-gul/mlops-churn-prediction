@@ -4,19 +4,20 @@ version = "0.1.0"
 description = "End-to-end MLOps project: Telco customer churn prediction"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
+# Core = only what the model pipeline needs at inference time (kept small for the Docker image)
 dependencies = [
     "pandas>=2.2,<3",
     "numpy>=1.26",
-    "pyarrow>=16.0",
     "scikit-learn>=1.5",
-    "xgboost>=2.1",
+    "xgboost-cpu>=2.1",   # CPU-only build: same `import xgboost`, without ~200 MB of NVIDIA libs
     "joblib>=1.4",
     "pyyaml>=6.0",
-    "mlflow>=3.1",
 ]
 
 [project.optional-dependencies]
 train = [
+    "mlflow>=3.1",        # full MLflow (UI, server, tracking) - training only
+    "pyarrow>=16.0",      # parquet files - training / monitoring only
     "datasets>=3.0",
     "optuna>=4.0",
     "pandera>=0.24",
@@ -26,6 +27,7 @@ train = [
     "httpx>=0.27",
 ]
 serve = [
+    "mlflow-skinny>=3.1", # lightweight client, only used when MODEL_SOURCE=mlflow
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "prometheus-client>=0.20",

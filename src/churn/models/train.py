@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from typing import Any
 
-import joblib
 import mlflow
 import pandas as pd
 from mlflow.models import infer_signature
@@ -96,18 +95,9 @@ def main() -> dict[str, Any]:
         version = str(info.registered_model_version)
         MlflowClient().set_model_version_tag(model_name, version, "threshold", str(threshold))
 
-    # Local copy for DVC + the Docker image (no MLflow server needed at serve time).
-    models_dir = ROOT / "models"
-    models_dir.mkdir(exist_ok=True)
-    joblib.dump(pipe, models_dir / "model.joblib")
-    meta = {
-        "threshold": threshold,
-        "model_version": version,
-        "run_id": run.info.run_id,
-        "features": X_tr.columns.tolist(),
-        "val_metrics": val_metrics,
-    }
-    (models_dir / "meta.json").write_text(json.dumps(meta, indent=2))
+    # NOTE: we do NOT write models/ here. This version is only a *candidate*;
+    # evaluate.py decides whether it becomes @champion and then exports the
+    # champion to models/ (the folder baked into the Docker image).
 
     reports = ROOT / "reports"
     reports.mkdir(exist_ok=True)

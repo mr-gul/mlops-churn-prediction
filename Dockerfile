@@ -1,11 +1,18 @@
 # ---------- build stage ----------
 FROM python:3.11-slim AS builder
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv
 WORKDIR /build
-COPY pyproject.toml README.md ./
+
+# 1) Dependencies only - this layer is reused until pyproject.toml / uv.lock change
+COPY pyproject.toml uv.lock README.md ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --extra serve --no-install-project
+
+# 2) Our own code - cheap to rebuild on every code change
 COPY src ./src
-RUN uv venv /opt/venv && uv pip install --python /opt/venv/bin/python ".[serve]"
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --extra serve --no-editable
 
 # ---------- runtime stage ----------
 FROM python:3.11-slim

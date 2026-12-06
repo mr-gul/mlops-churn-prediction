@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import joblib
 import mlflow
 import pandas as pd
 from mlflow.exceptions import MlflowException
@@ -18,6 +19,32 @@ from churn.models.metrics import compute_metrics
 def _score(model_uri: str, threshold: float, X, y) -> dict[str, float]:
     model = mlflow.sklearn.load_model(model_uri)
     return compute_metrics(y, model.predict_proba(X)[:, 1], threshold)
+
+
+def export_champion(client: MlflowClient, name: str) -> None:
+    """Write the current @champion to models/ - the folder the Docker image serves.
+
+    Whatever happened in this run (promoted or not), models/ always holds the
+    champion, so a non-promoted challenger can never be shipped by accident.
+    """
+    try:
+        champ = client.get_model_version_by_alias(name, "champion")
+    except MlflowException:
+        print("[evaluate] no @champion yet - models/ left unchanged")
+        return
+    model = mlflow.sklearn.load_model(f"models:/{name}@champion")
+
+    models_dir = ROOT / "models"
+    models_dir.mkdir(exist_ok=True)
+    joblib.dump(model, models_dir / "model.joblib")
+    meta = {
+        "threshold": float(champ.tags.get("threshold", 0.5)),
+        "model_version": str(champ.version),
+        "run_id": champ.run_id,
+        "features": [str(c) for c in getattr(model, "feature_names_in_", [])],
+    }
+    (models_dir / "meta.json").write_text(json.dumps(meta, indent=2))
+    print(f"[evaluate] exported {name} v{champ.version} (@champion) -> models/")
 
 
 def main() -> dict[str, Any]:
@@ -56,6 +83,8 @@ def main() -> dict[str, Any]:
     promoted = passes_floor and beats_champion
     alias = "champion" if promoted else "challenger"
     client.set_registered_model_alias(name, alias, new_version)
+
+    export_champion(client, name)
 
     result = {
         "model_version": new_version,

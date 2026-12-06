@@ -62,8 +62,8 @@ stages:
       isexec: true
     - path: src/churn/models/train.py
       hash: md5
-      md5: 67208e9858febb99d5e0297ece8dcc09
-      size: 4823
+      md5: 4228690d76f89e4d7f37e57612a34884
+      size: 4556
       isexec: true
     params:
       params.yaml:
@@ -97,18 +97,13 @@ stages:
             colsample_bytree: 0.8
             min_child_weight: 3
     outs:
-    - path: models
-      hash: md5
-      md5: 5f28f626d9b602423b23064c9ab75cea.dir
-      size: 613170
-      nfiles: 2
     - path: reports/train_metrics.json
       hash: md5
       md5: e76fe4cac1c13de8a0e6d37fec61c66f
       size: 196
     - path: reports/train_run.json
       hash: md5
-      md5: bad8b8ca85700dbfa7fca0787deecf49
+      md5: 34c00a87d720f5a36034a2b555dccb55
       size: 109
   evaluate:
     cmd: python -m churn.models.evaluate
@@ -118,19 +113,14 @@ stages:
       md5: 28827bce19a8e087c05ce44fac82cf74.dir
       size: 712976
       nfiles: 3
-    - path: models
-      hash: md5
-      md5: 5f28f626d9b602423b23064c9ab75cea.dir
-      size: 613170
-      nfiles: 2
     - path: reports/train_run.json
       hash: md5
-      md5: bad8b8ca85700dbfa7fca0787deecf49
+      md5: 34c00a87d720f5a36034a2b555dccb55
       size: 109
     - path: src/churn/models/evaluate.py
       hash: md5
-      md5: 9a62af01281e2f45da15bf2fae5e2b07
-      size: 2559
+      md5: b2a59aa7e48fc86dc867fbd30a5e7184
+      size: 3685
       isexec: true
     params:
       params.yaml:
@@ -139,7 +129,12 @@ stages:
           min_metric: 0.55
           min_improvement: 0.005
     outs:
+    - path: models
+      hash: md5
+      md5: bf0bc75917f16f7f6b021d36893adda7.dir
+      size: 612988
+      nfiles: 2
     - path: reports/eval.json
       hash: md5
-      md5: 2913e418c5f3d0f465473668bef569ed
-      size: 399
+      md5: 63229af54101550235ca5237af4d77b1
+      size: 604

@@ -32,7 +32,6 @@ stages:
       - features
       - model
     outs:
-      - models
       - reports/train_run.json:
           cache: false
     metrics:
@@ -42,12 +41,13 @@ stages:
   evaluate:
     cmd: python -m churn.models.evaluate
     deps:
-      - models
       - data/raw
       - reports/train_run.json
       - src/churn/models/evaluate.py
     params:
       - evaluate
+    outs:
+      - models   # always the current @champion, exported from the registry
     metrics:
       - reports/eval.json:
           cache: false
